@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuriBot</title>
+<meta name="claude:search" content="AuriBot is an AI chat assistant. Type any question and get a streamed answer, with a deeper thinking mode and optional web search. A clean chatbot app with a violet and gold look.">
+<style>
+:root{--bg:#f7f6fb;--panel:#fff;--ink:#1c1930;--muted:#6f6a86;--line:#e4e1ef;--accent:#6d4aff;--gold:#f2b63d;--user:#6d4aff;--code:#f0eef8}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f0d1a;--panel:#191627;--ink:#eeebfa;--muted:#9d97b8;--line:#2c2842;--code:#242038}}
+:root[data-theme=dark]{--bg:#0f0d1a;--panel:#191627;--ink:#eeebfa;--muted:#9d97b8;--line:#2c2842;--code:#242038}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.orb{width:36px;height:36px;border-radius:50%;flex:none;background:radial-gradient(circle at 32% 30%,#fff7 0 12%,transparent 30%),linear-gradient(135deg,var(--accent),var(--gold))}
+h1{font-size:18px;margin:0;line-height:1.2}header small{color:var(--muted);display:block;font-size:12px}
+.grow{flex:1}.ghost{background:none;border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:14px}
+</style>
+<header><div class="orb"></div><div><h1>AuriBot</h1><small>Ask me anything</small></div><div class="grow"></div><button class="ghost" id="new">New chat</button></header>
+<style>
+main{flex:1;overflow-y:auto}
+.wrap{max-width:780px;margin:0 auto;padding:16px;width:100%}
+#hero{text-align:center;padding:6vh 0}#hero .orb{width:80px;height:80px;margin:0 auto 14px}#hero h2{margin:0 0 4px;font-size:28px}#hero p{margin:0;color:var(--muted)}
+.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:24px}
+.chips button{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;font-size:14px}
+.chips button:hover{border-color:var(--accent)}
+.msg{margin:0 0 16px;overflow-wrap:anywhere}
+.msg.user{background:var(--user);color:#fff;padding:10px 14px;border-radius:18px 18px 4px 18px;width:fit-content;max-width:85%;margin-left:auto;white-space:pre-wrap}
+.msg.bot{background:var(--panel);border:1px solid var(--line);padding:12px 16px;border-radius:4px 18px 18px 18px}
+.body>:first-child{margin-top:0}.body>:last-child{margin-bottom:0}
+.body pre{background:var(--code);padding:12px;border-radius:10px;overflow-x:auto}.body code{background:var(--code);border-radius:5px;padding:1px 4px;font-size:.9em}.body pre code{padding:0}
+.body table{border-collapse:collapse;display:block;overflow-x:auto}.body td,.body th{border:1px solid var(--line);padding:4px 10px}
+.body a,.src a{color:var(--accent)}
+.foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}.foot button{font-size:12px;padding:3px 10px}
+.src{font-size:13px;margin-top:8px}.note{color:var(--muted);font-size:13px}
+</style>
+<main id="scroll"><div class="wrap">
+<div id="hero"><div class="orb"></div><h2>Hi, I'm AuriBot</h2><p>Questions, homework, code, stories, ideas. Any language.</p>
+<div class="chips">
+<button>Explain black holes like I'm 12</button>
+<button>Help me write a fantasy story</button>
+<button>Write a Python guessing game</button>
+<button>Plan my study week</button>
+</div></div>
+<div id="log" aria-live="polite"></div>
+</div></main>
+<style>
+footer{border-top:1px solid var(--line);background:var(--panel)}footer .wrap{padding:10px 16px}
+.tools{display:flex;gap:14px;font-size:13px;color:var(--muted);margin-bottom:8px;flex-wrap:wrap}
+.row{display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;resize:none;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 14px;max-height:160px;min-width:0}
+textarea:focus{outline:2px solid var(--accent);border-color:transparent}
+#send{background:var(--accent);color:#fff;border:0;border-radius:14px;padding:11px 18px;font-weight:600}#send:disabled{opacity:.5;cursor:default}
+</style>
+<footer><div class="wrap">
+<div class="tools">
+<label>Mode <select id="mode" style="font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px"><option value="online">🟢 Online</option><option value="offline">📴 Offline</option></select></label>
+<label><input type="checkbox" id="deep"> 🧠 Deep thinking</label>
+<label id="webL" hidden><input type="checkbox" id="web"> 🌐 Web search</label>
+<button class="ghost" id="cfg" hidden style="padding:0 10px;font-size:13px">⚙️ Settings</button>
+<span id="status"></span>
+</div>
+<div id="panel" hidden style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;font-size:14px">
+<div>For full AI answers, paste a free Gemini API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">Google AI Studio</a>. It is saved only in this browser and sent only to Google. Without a key, Online mode searches Wikipedia.</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+<input id="key" type="password" placeholder="Gemini API key" aria-label="Gemini API key" autocomplete="off" style="flex:1;min-width:180px">
+<input id="model" aria-label="Model name" style="width:170px">
+<button class="ghost" id="saveKey">Save</button><button class="ghost" id="delKey">Remove key</button>
+</div></div>
+<div class="row"><textarea id="box" rows="1" placeholder="Message AuriBot…" aria-label="Message"></textarea><button id="send">Send</button></div>
+<div class="note">AuriBot is an AI and can make mistakes.</div>
+</div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
+<script>
+/* Offline brain: rules and a small knowledge base, no network */
+const Offline=(()=>{
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function calc(s){
+  let i=0;const t=s.replace(/\s+/g,'');
+  const num=()=>{
+    if(t[i]==='-'){i++;return -num()}
+    if(t[i]==='('){i++;const v=sum();if(t[i++]!==')')throw 0;return v}
+    const m=/^\d+(\.\d+)?/.exec(t.slice(i));if(!m)throw 0;i+=m[0].length;return +m[0];
+  };
+  const pow=()=>{const v=num();if(t[i]==='^'){i++;return v**pow()}return v};
+  const mul=()=>{let v=pow();while('*/%'.includes(t[i]||'x')){const o=t[i++],w=pow();v=o==='*'?v*w:o==='/'?v/w:v%w}return v};
+  const sum=()=>{let v=mul();while(t[i]==='+'||t[i]==='-'){const o=t[i++],w=mul();v=o==='+'?v+w:v-w}return v};
+  const v=sum();if(i!==t.length||!isFinite(v))throw 0;return +v.toPrecision(12);
+}
+const capitals={italy:'Rome',france:'Paris',spain:'Madrid',germany:'Berlin','united kingdom':'London',uk:'London',portugal:'Lisbon',greece:'Athens',japan:'Tokyo',china:'Beijing',india:'New Delhi',usa:'Washington, D.C.','united states':'Washington, D.C.',canada:'Ottawa',brazil:'Brasília',argentina:'Buenos Aires',australia:'Canberra',egypt:'Cairo',russia:'Moscow',mexico:'Mexico City',austria:'Vienna',switzerland:'Bern (the "federal city")',netherlands:'Amsterdam',belgium:'Brussels',sweden:'Stockholm',norway:'Oslo'};
+const facts=[
+ [/black hole/,"A **black hole** is a place where gravity is so strong that not even light can escape. Many form when very big stars collapse."],
+ [/photosynthesis/,"**Photosynthesis**: plants use light, water and carbon dioxide to make sugar, and release oxygen."],
+ [/gravity/,"**Gravity** is the attraction between things with mass. It keeps you on the ground and the planets around the Sun."],
+ [/water cycle/,"**Water cycle**: evaporation → condensation into clouds → rain or snow → rivers and seas → repeat."],
+ [/dna/,"**DNA** is the molecule that carries the instructions for building and running living things."],
+ [/planets/,"The 8 planets: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune."],
+ [/speed of light/,"Light travels at **299,792,458 m/s** in a vacuum."]];
+const game="Here's a guessing game in Python:\n\n```python\nimport random\n\nsecret = random.randint(1, 100)\ntries = 0\nwhile True:\n    text = input('Guess (1-100): ')\n    if not text.isdigit():\n        continue\n    guess = int(text)\n    tries += 1\n    if guess < secret:\n        print('Higher!')\n    elif guess > secret:\n        print('Lower!')\n    else:\n        print(f'Correct in {tries} tries!')\n        break\n```";
+function reply(q){
+  const s=q.toLowerCase().trim();let m;
+  const expr=s.replace(/^(what is|what's|calculate|solve|quanto fa)\s+/,'').replace(/[?=]+$/,'').replace(/×/g,'*').replace(/÷/g,'/').replace(/(\d)\s*x\s*(?=\d)/g,'$1*').replace(/,(\d)/g,'.$1');
+  if(/\d/.test(expr)&&/[-+*\/^%]/.test(expr)){try{return `**${calc(expr)}**`}catch(e){}}
+  if((m=/(-?[\d.]+)\s*(km|miles?|kg|lbs?|°?c|°?f)\s+(?:to|in)\s+(km|miles?|kg|lbs?|°?c|°?f)\b/.exec(s))){
+    const n=+m[1],a=m[2].replace('°','')[0],b=m[3].replace('°','')[0],key=a+b;
+    const f={km:x=>x*.621371,mk:x=>x*1.609344,kl:x=>x*2.20462,lk:x=>x*.453592,cf:x=>x*9/5+32,fc:x=>(x-32)*5/9}[key];
+    if(f)return `${m[1]} ${m[2]} ≈ **${+f(n).toFixed(2)} ${m[3]}**`;
+  }
+  if((m=/capital of (?:the )?([a-z ]+)/.exec(s))&&capitals[m[1].trim()])return `The capital is **${capitals[m[1].trim()]}**.`;
+  if(/\b(what time|che ora|the time)\b/.test(s))return 'It is **'+new Date().toLocaleTimeString()+'**.';
+  if(/\b(what day|today'?s date|what is the date|che giorno)\b/.test(s))return 'Today is **'+new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'**.';
+  if(/^(hi|hello|hey|ciao|good (morning|evening))\b/.test(s))return pick(['Hi! I\'m AuriBot, in offline mode. What do you need?','Hello! Ask me something. Type **help** to see what I can do offline.']);
+  if(/who are you|your name|chi sei/.test(s))return "I'm **AuriBot**. Right now I'm in offline mode, using a small built-in brain.";
+  if(/thank|grazie/.test(s))return "You're welcome!";
+  if(/joke|barzelletta/.test(s))return pick(['Why did the computer go to the doctor? It had a virus.','Why do programmers like dark mode? Light attracts bugs.','What is a skeleton\'s favourite instrument? The trom-bone.']);
+  if(/flip a coin|coin toss/.test(s))return pick(['Heads!','Tails!']);
+  if(/roll (a )?(dice|die)/.test(s))return 'You rolled **'+(1+Math.floor(Math.random()*6))+'**.';
+  if(/guess(ing)? game|python game/.test(s))return game;
+  if(/study (week|plan)|plan my/.test(s))return "**Study week**\n\n- **Mon–Tue:** hardest subject, 25 min work + 5 min break\n- **Wed:** second subject\n- **Thu:** practice exercises\n- **Fri:** quiz yourself without notes\n- **Sat:** review mistakes\n- **Sun:** rest";
+  if(/story|storia/.test(s))return `**Story starter:** ${pick(['A young mapmaker','A shy robot','A lighthouse keeper','A cat who could talk'])} found ${pick(['a door in an old tree','a letter from the future','a compass pointing at the sky'])}. The only rule was: ${pick(['never open it after sunset','tell nobody your real name','every wish costs a memory'])}.\n\nWhat happens next?`;
+  for(const [re,a] of facts)if(re.test(s))return a;
+  if(/help|what can you do/.test(s))return "**Offline I can:**\n\n- Do maths: `12*(3+4)`\n- Convert: `10 km to miles`, `30 c to f`\n- Tell capitals, time and date\n- Explain a few science topics\n- Tell jokes, flip coins, roll dice\n- Give a story starter, a study plan or a Python game";
+  return "I don't know that one offline. Type **help** to see what I can do, or switch to **Online** for a full AI answer.";
+}
+return {reply,calc};
+})();
+/* Standalone internet mode (used only outside Claude) */
+const Net=(()=>{
+const K='auribot-key',M='auribot-model',DEF='gemini-3.8-flash';
+const get=(k,d='')=>{try{return localStorage.getItem(k)||d}catch(e){return mem[k]||d}};
+const mem={};
+const set=(k,v)=>{mem[k]=v;try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
+async function gemini(rules,history,signal){
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(get(M,DEF))+':generateContent',{
+    method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':get(K)},
+    body:JSON.stringify({systemInstruction:{parts:[{text:rules}]},contents:history.map(t=>({role:t.role==='assistant'?'model':'user',parts:[{text:t.content}]}))})});
+  if(!r.ok)throw new Error(r.status===429?'Free limit reached. Wait a bit and try again.':r.status===404?'Model not found. Change the model name in Settings.':[400,401,403].includes(r.status)?'Google rejected the request. Check your key in Settings.':'Google service error ('+r.status+').');
+  const d=await r.json();
+  const text=(d.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+  if(!text)throw new Error('No answer came back. Try rephrasing.');
+  return {text};
+}
+async function wiki(q,signal){
+  const lang=(navigator.language||'en').slice(0,2);
+  const term=q.replace(/^(who|what|where|when|tell me|explain|chi|cosa|dove|quando)\b( (is|are|was|were|about|è|sono))?( (a|an|the|un|una|il|la))?\s*/i,'').replace(/[?!.]+$/,'')||q;
+  for(const l of [...new Set([lang,'en'])]){
+    const u='https://'+l+'.wikipedia.org/w/api.php?origin=*&format=json&action=query&generator=search&gsrlimit=1&prop=extracts|info&exintro=1&explaintext=1&inprop=url&gsrsearch='+encodeURIComponent(term);
+    const r=await fetch(u,{signal});if(!r.ok)throw new Error('Wikipedia is not reachable.');
+    const p=Object.values((await r.json()).query?.pages||{})[0];
+    if(p?.extract)return {text:'**'+p.title+'** (from Wikipedia)\n\n'+p.extract.slice(0,900)+(p.extract.length>900?'…':''),sources:[{url:p.fullurl,title:p.title+' – Wikipedia'}]};
+  }
+  return {text:'I found nothing on Wikipedia for that. Add a free Gemini key in **Settings** for full AI answers.'};
+}
+return {gemini,wiki,get,set,K,M,DEF};
+})();
+const $=id=>document.getElementById(id);
+const standalone=!window.claude;
+const log=$('log'),box=$('box'),send=$('send'),scroll=$('scroll');
+const RULES="You are AuriBot, a friendly, sharp, professional AI assistant in a chat app. Answer every question as helpfully and accurately as you can, in the user's language. Be clear and well organised with Markdown, concise unless depth is needed. If you are unsure or lack current information, say so instead of inventing. Decline only what is harmful, and then offer a safe alternative. Never claim to be human.";
+let turns=[],ctl=null,sample=null;
+try{turns=JSON.parse(localStorage.getItem('auribot')||'[]')}catch(e){turns=[]}
+const save=()=>{try{localStorage.setItem('auribot',JSON.stringify(turns.slice(-60)))}catch(e){}};
+const down=()=>{scroll.scrollTop=scroll.scrollHeight};
+
+function render(el,text){
+  if(window.marked&&window.DOMPurify){
+    el.innerHTML=DOMPurify.sanitize(marked.parse(text),{FORBID_TAGS:['style','form','input','button','img'],FORBID_ATTR:['style']});
+  }else{el.textContent=text;el.style.whiteSpace='pre-wrap'}
+}
+function button(label,fn){const b=document.createElement('button');b.className='ghost';b.textContent=label;b.onclick=()=>fn(b);return b}
+function add(role,text,sources){
+  $('hero').hidden=true;
+  const m=document.createElement('div');m.className='msg '+(role==='user'?'user':'bot');
+  if(role==='user'){m.textContent=text;log.append(m);return m}
+  const body=document.createElement('div');body.className='body';m.append(body);log.append(m);
+  if(text)done(m,text,sources);
+  return m;
+}
+function done(m,text,sources){
+  render(m.firstChild,text);
+  const links=(sources||[]).filter(s=>/^https?:\/\//.test(s.url));
+  if(links.length){
+    const d=document.createElement('div');d.className='src';d.append('Sources:');
+    links.slice(0,6).forEach(s=>{const a=document.createElement('a');a.href=s.url;a.textContent=s.title||s.url;const l=document.createElement('div');l.append(a);d.append(l)});
+    m.append(d);
+  }
+  const f=document.createElement('div');f.className='foot';
+  f.append(button('Copy',b=>navigator.clipboard.writeText(text).then(()=>b.textContent='Copied ✓').catch(()=>b.textContent='Copy blocked')));
+  m.append(f);
+}
+const ERR={not_granted:"AuriBot needs permission to use Claude. Reload the page and allow it.",rate_limited:"Too many messages or usage limit reached. Please wait a bit.",refused:"I can't help with that one. Try asking something else.",session_expired:"Please sign in again.",sampling_disabled:"AI isn't available for this account."};
+
+function offlineAnswer(){
+  const q=[...turns].reverse().find(t=>t.role==='user').content;
+  const text=Offline.reply(q);
+  turns.push({role:'assistant',content:text});save();add('assistant',text);down();
+}
+async function netAnswer(){
+  const q=[...turns].reverse().find(t=>t.role==='user').content;
+  const local=Offline.reply(q);
+  const hasKey=!!Net.get(Net.K);
+  /* without a key, simple things (maths, time, jokes) stay local */
+  if(!hasKey&&!local.startsWith("I don't know that one")){offlineAnswer();return}
+  const m=add('bot'),body=m.firstChild;body.textContent='Thinking…';down();
+  ctl=new AbortController();send.textContent='Stop';
+  try{
+    let history=turns.slice(-20);while(history.length&&history[0].role!=='user')history.shift();
+    const r=hasKey?await Net.gemini(RULES+' Today is '+new Date().toDateString()+'.',history,ctl.signal):await Net.wiki(q,ctl.signal);
+    if(!m.isConnected)return;
+    turns.push({role:'assistant',content:r.text,sources:r.sources});save();done(m,r.text,r.sources);down();
+  }catch(e){
+    body.textContent=e.name==='AbortError'?'Stopped.':e instanceof TypeError?'Could not connect. Check your internet or use Offline mode.':e.message;
+    m.append(button('Try again',()=>{if(!ctl){m.remove();answer()}}));
+  }finally{ctl=null;send.textContent='Send'}
+}
+async function answer(){
+  await ready;
+  if(ctl)return;
+  if($('mode').value==='offline'||(!sample&&!standalone)||!navigator.onLine){offlineAnswer();return}
+  if(standalone){await netAnswer();return}
+  const m=add('bot'),body=m.firstChild;body.textContent='Thinking…';down();
+  ctl=new AbortController();send.textContent='Stop';
+  const web=$('web').checked;
+  let history=turns.slice(-20);while(history.length&&history[0].role!=='user')history.shift();
+  const input=[{role:'user',content:RULES+' Today is '+new Date().toDateString()+'.'},...history.map(t=>({role:t.role,content:t.content}))];
+  const opts={cache:false,signal:ctl.signal,modelTier:$('deep').checked?'complex':'default',
+    onText:({text})=>{const near=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<80;render(body,text);if(near)down()}};
+  if(web)opts.webSearch=true;
+  try{
+    const r=await sample(input,opts);
+    turns.push({role:'assistant',content:r.text,sources:r.sources});save();
+    done(m,r.text,r.sources);
+    if(r.truncated)m.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Answer cut short. Ask me to continue.'}));
+  }catch(e){
+    if(!m.isConnected)return;
+    if(e.text){turns.push({role:'assistant',content:e.text});save();done(m,e.text)}else body.textContent='';
+    const n=document.createElement('div');n.className='foot';
+    const msg=document.createElement('span');msg.className='note';
+    msg.textContent=e.code==='cancelled'?'Stopped.':ERR[e.code]||'Something went wrong.';n.append(msg);
+    if(!e.text&&e.code!=='refused')n.append(button('Try again',()=>{if(!ctl){m.remove();answer()}}));
+    m.append(n);
+  }finally{ctl=null;send.textContent='Send'}
+}
+function submit(text){
+  text=text.trim();if(!text||ctl)return;
+  turns.push({role:'user',content:text});save();add('user',text);box.value='';box.style.height='auto';down();answer();
+}
+send.onclick=()=>ctl?ctl.abort():submit(box.value);
+box.oninput=()=>{box.style.height='auto';box.style.height=box.scrollHeight+2+'px'};
+box.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();submit(box.value)}};
+document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>submit(b.textContent));
+const offlineState=why=>{$('mode').value='offline';$('status').textContent=why};
+$('mode').onchange=()=>{
+  if($('mode').value==='online'&&((!sample&&!standalone)||!navigator.onLine))offlineState('Online AI is unavailable here.');
+  else $('status').textContent='';
+};
+addEventListener('offline',()=>offlineState('No connection: offline mode.'));
+addEventListener('online',()=>{if(sample||standalone){$('mode').value='online';$('status').textContent=''}});
+$('new').onclick=()=>{ctl?.abort();turns=[];save();log.textContent='';$('hero').hidden=false;$('status').textContent=''};
+turns.forEach(t=>add(t.role,t.content,t.sources));down();
+window.claude?.hot?.snapshot(()=>({draft:box.value}));
+window.claude?.hot?.ready?.(d=>{if(d?.draft)box.value=d.draft});
+$('model').value=Net.get(Net.M,Net.DEF);
+$('cfg').onclick=()=>$('panel').hidden=!$('panel').hidden;
+$('saveKey').onclick=()=>{const k=$('key').value.trim();if(k)Net.set(Net.K,k);Net.set(Net.M,$('model').value.trim());$('key').value='';$('panel').hidden=true;$('status').textContent=Net.get(Net.K)?'Key saved.':'No key yet: using Wikipedia.'};
+$('delKey').onclick=()=>{Net.set(Net.K,'');$('status').textContent='Key removed.'};
+const ready=(async()=>{
+  try{sample=window.claude?await window.claude.use('sample'):null}catch(e){sample=null}
+  if(standalone){$('cfg').hidden=false;$('deep').parentElement.hidden=true}
+  else if(!sample){offlineState('Offline mode: AI not available here.');return}
+  else try{if((await sample.limits()).webSearch)$('webL').hidden=false}catch(e){}
+  if(!navigator.onLine)offlineState('No connection: offline mode.');
+})();
+</script>
+</body>
+</html>
